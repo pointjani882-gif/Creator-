@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "ChannelProfile": {
+      "title": "ChannelProfile",
+      "description": "Creator studio profile, channel defaults, and AI manager settings for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "channelName": { "type": "string", "description": "Primary creator channel display name." },
+        "niche": { "type": "string", "description": "Channel content niche (e.g., Tech, Gaming, Vlogs)." },
+        "targetAudience": { "type": "string", "description": "Primary audience description." },
+        "assistantLanguage": { "type": "string", "enum": ["hinglish", "english"], "description": "Preferred AI assistant language." },
+        "autonomyMode": { "type": "string", "enum": ["ask_first", "auto_apply"], "description": "Whether AI asks confirmation before applying channel edits." },
+        "defaultVisibility": { "type": "string", "enum": ["public", "unlisted", "private"], "description": "Default upload visibility." },
+        "defaultCategory": { "type": "string", "description": "Default YouTube video category." },
+        "autoOptimizeTags": { "type": "boolean", "description": "Automatically suggest SEO tags for new drafts." },
+        "autoCrossPostCopy": { "type": "boolean", "description": "Auto-generate TikTok and Instagram captions." },
+        "youtubeChannelId": { "type": "string", "description": "Optional public YouTube Channel ID or @handle for live Data API stats." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "channelName", "niche", "assistantLanguage", "autonomyMode", "defaultVisibility", "createdAt", "updatedAt"]
+    },
+    "SocialAccount": {
+      "title": "SocialAccount",
+      "description": "Connected social platform account metadata (YouTube, TikTok, Instagram).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "platform": { "type": "string", "enum": ["youtube", "tiktok", "instagram"], "description": "Social platform key." },
+        "handle": { "type": "string", "description": "Channel or account handle (e.g. @creator)." },
+        "displayName": { "type": "string", "description": "Display name on platform." },
+        "followersCount": { "type": "integer", "description": "Subscriber or follower count." },
+        "totalViews": { "type": "integer", "description": "Total channel/account views." },
+        "videoCount": { "type": "integer", "description": "Total uploaded videos/posts." },
+        "connectionStatus": { "type": "string", "enum": ["live_api", "studio_linked", "disconnected"], "description": "Honest platform sync state." },
+        "autoPostEnabled": { "type": "boolean", "description": "Include account in cross-platform AI workflows." },
+        "bestPostWindow": { "type": "string", "description": "Recommended publishing schedule window." },
+        "bioNotes": { "type": "string", "description": "Platform bio / optimization notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "platform", "handle", "displayName", "followersCount", "totalViews", "videoCount", "connectionStatus", "autoPostEnabled", "createdAt", "updatedAt"]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "Draft, scheduled, or published cross-platform post created manually or via AI Chat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Video or post title." },
+        "description": { "type": "string", "description": "SEO description or caption." },
+        "tags": { "type": "array", "description": "Up to 25 SEO tags/hashtags." },
+        "platform": { "type": "string", "enum": ["youtube", "tiktok", "instagram", "all"], "description": "Target platform." },
+        "tiktokCaption": { "type": "string", "description": "Adapted TikTok caption." },
+        "instagramCaption": { "type": "string", "description": "Adapted Instagram Reels caption." },
+        "thumbnailPrompt": { "type": "string", "description": "Prompt used for AI thumbnail generation." },
+        "scheduledFor": { "type": "string", "description": "Human-readable schedule date and time." },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published"], "description": "Post lifecycle status." },
+        "createdByAi": { "type": "boolean", "description": "Whether created by the AI manager." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "title", "description", "platform", "status", "scheduledFor", "createdAt", "updatedAt"]
+    },
+    "AuditSuggestion": {
+      "title": "AuditSuggestion",
+      "description": "Proactive AI channel growth recommendation with one-tap apply/dismiss.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short actionable headline." },
+        "message": { "type": "string", "description": "Friendly proactive advice explaining why it helps growth." },
+        "category": { "type": "string", "enum": ["title", "tags", "thumbnail", "schedule", "settings", "cross_platform"], "description": "Optimization area." },
+        "severity": { "type": "string", "enum": ["high", "medium", "tip"], "description": "Impact priority." },
+        "proposedFix": { "type": "string", "description": "Concrete change that will be applied." },
+        "expectedImpact": { "type": "string", "description": "Estimated growth impact." },
+        "targetField": { "type": "string", "description": "Optional setting/field updated when applied." },
+        "targetValue": { "type": "string", "description": "Optional value applied when approved." },
+        "status": { "type": "string", "enum": ["pending", "applied", "dismissed"], "description": "Recommendation state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "title", "message", "category", "severity", "proposedFix", "status", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversation message between the creator and CreatorPilot AI Manager.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "sender": { "type": "string", "enum": ["user", "assistant"], "description": "Who sent the message." },
+        "content": { "type": "string", "description": "Message text body." },
+        "actionSummary": { "type": "string", "description": "Optional summary of executed or pending AI action." },
+        "actionType": { "type": "string", "description": "Optional executable action identifier." },
+        "actionPayload": { "type": "string", "description": "Optional compact action payload JSON string." },
+        "actionStatus": { "type": "string", "enum": ["none", "pending", "executed", "cancelled"], "description": "Execution state of proposed action." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "sender", "content", "actionStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/ChannelProfile" },
+      "description": "User-scoped channel profile and AI manager configuration."
+    },
+    "/users/{userId}/socialAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SocialAccount" },
+      "description": "User-scoped connected YouTube, TikTok, and Instagram accounts."
+    },
+    "/users/{userId}/scheduledPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "User-scoped draft, scheduled, and published cross-platform posts."
+    },
+    "/users/{userId}/auditSuggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/AuditSuggestion" },
+      "description": "User-scoped AI growth audit suggestions."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User-scoped AI Manager chat history."
+    }
+  }
+}

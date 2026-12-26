@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidTags(data) {
+      return !('tags' in data) || (
+        data.tags is list &&
+        data.tags.size() <= 25 &&
+        (data.tags.size() == 0 || data.tags[0] is string)
+      );
+    }
+
+    function isValidChannelProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 120 &&
+        data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 100 &&
+        data.assistantLanguage in ['hinglish', 'english'] &&
+        data.autonomyMode in ['ask_first', 'auto_apply'] &&
+        data.defaultVisibility in ['public', 'unlisted', 'private'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        isValidOptionalString(data, 'targetAudience', 200) &&
+        isValidOptionalString(data, 'defaultCategory', 80) &&
+        isValidOptionalString(data, 'youtubeChannelId', 120) &&
+        isValidOptionalBool(data, 'autoOptimizeTags') &&
+        isValidOptionalBool(data, 'autoCrossPostCopy');
+    }
+
+    function isValidSocialAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.platform in ['youtube', 'tiktok', 'instagram'] &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 100 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.followersCount is int && data.followersCount >= 0 && data.followersCount <= 2000000000 &&
+        data.totalViews is int && data.totalViews >= 0 && data.totalViews <= 1000000000000 &&
+        data.videoCount is int && data.videoCount >= 0 && data.videoCount <= 10000000 &&
+        data.connectionStatus in ['live_api', 'studio_linked', 'disconnected'] &&
+        data.autoPostEnabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        isValidOptionalString(data, 'bestPostWindow', 120) &&
+        isValidOptionalString(data, 'bioNotes', 500);
+    }
+
+    function isValidScheduledPost(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.description is string && data.description.size() <= 4000 &&
+        data.platform in ['youtube', 'tiktok', 'instagram', 'all'] &&
+        data.status in ['draft', 'scheduled', 'published'] &&
+        data.scheduledFor is string && data.scheduledFor.size() >= 1 && data.scheduledFor.size() <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        isValidTags(data) &&
+        isValidOptionalString(data, 'tiktokCaption', 2000) &&
+        isValidOptionalString(data, 'instagramCaption', 2000) &&
+        isValidOptionalString(data, 'thumbnailPrompt', 1000) &&
+        isValidOptionalBool(data, 'createdByAi');
+    }
+
+    function isValidAuditSuggestion(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1200 &&
+        data.category in ['title', 'tags', 'thumbnail', 'schedule', 'settings', 'cross_platform'] &&
+        data.severity in ['high', 'medium', 'tip'] &&
+        data.proposedFix is string && data.proposedFix.size() >= 1 && data.proposedFix.size() <= 600 &&
+        data.status in ['pending', 'applied', 'dismissed'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        isValidOptionalString(data, 'expectedImpact', 200) &&
+        isValidOptionalString(data, 'targetField', 80) &&
+        isValidOptionalString(data, 'targetValue', 400);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.sender in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 6000 &&
+        data.actionStatus in ['none', 'pending', 'executed', 'cancelled'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        isValidOptionalString(data, 'actionSummary', 300) &&
+        isValidOptionalString(data, 'actionType', 80) &&
+        isValidOptionalString(data, 'actionPayload', 4000);
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        incoming().keys().hasAll(['userId', 'channelName', 'niche', 'assistantLanguage', 'autonomyMode', 'defaultVisibility', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'channelName', 'niche', 'targetAudience', 'assistantLanguage', 'autonomyMode', 'defaultVisibility', 'defaultCategory', 'autoOptimizeTags', 'autoCrossPostCopy', 'youtubeChannelId', 'createdAt', 'updatedAt']) &&
+        isValidChannelProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidChannelProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['channelName', 'niche', 'targetAudience', 'assistantLanguage', 'autonomyMode', 'defaultVisibility', 'defaultCategory', 'autoOptimizeTags', 'autoCrossPostCopy', 'youtubeChannelId', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/socialAccounts/{accountId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(accountId);
+      allow create: if isOwner(userId) && isValidId(accountId) &&
+        incoming().keys().hasAll(['userId', 'platform', 'handle', 'displayName', 'followersCount', 'totalViews', 'videoCount', 'connectionStatus', 'autoPostEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'platform', 'handle', 'displayName', 'followersCount', 'totalViews', 'videoCount', 'connectionStatus', 'autoPostEnabled', 'bestPostWindow', 'bioNotes', 'createdAt', 'updatedAt']) &&
+        isValidSocialAccount(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(accountId) &&
+        isValidSocialAccount(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().platform == existing().platform &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['handle', 'displayName', 'followersCount', 'totalViews', 'videoCount', 'connectionStatus', 'autoPostEnabled', 'bestPostWindow', 'bioNotes', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(accountId);
+    }
+
+    match /users/{userId}/scheduledPosts/{postId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(postId);
+      allow create: if isOwner(userId) && isValidId(postId) &&
+        incoming().keys().hasAll(['userId', 'title', 'description', 'platform', 'status', 'scheduledFor', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'description', 'tags', 'platform', 'tiktokCaption', 'instagramCaption', 'thumbnailPrompt', 'scheduledFor', 'status', 'createdByAi', 'createdAt', 'updatedAt']) &&
+        isValidScheduledPost(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(postId) &&
+        isValidScheduledPost(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'tags', 'platform', 'tiktokCaption', 'instagramCaption', 'thumbnailPrompt', 'scheduledFor', 'status', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(postId);
+    }
+
+    match /users/{userId}/auditSuggestions/{suggestionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(suggestionId);
+      allow create: if isOwner(userId) && isValidId(suggestionId) &&
+        incoming().keys().hasAll(['userId', 'title', 'message', 'category', 'severity', 'proposedFix', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'message', 'category', 'severity', 'proposedFix', 'expectedImpact', 'targetField', 'targetValue', 'status', 'createdAt', 'updatedAt']) &&
+        isValidAuditSuggestion(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(suggestionId) &&
+        isValidAuditSuggestion(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(suggestionId);
+    }
+
+    match /users/{userId}/chatMessages/{messageId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow create: if isOwner(userId) && isValidId(messageId) &&
+        incoming().keys().hasAll(['userId', 'sender', 'content', 'actionStatus', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'sender', 'content', 'actionSummary', 'actionType', 'actionPayload', 'actionStatus', 'createdAt']) &&
+        isValidChatMessage(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(messageId) &&
+        isValidChatMessage(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().sender == existing().sender &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['actionStatus', 'actionSummary']);
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}
